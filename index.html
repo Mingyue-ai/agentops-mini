@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgentOps — Internal Developer Platform for AI Agents</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      padding: 24px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header span { color: var(--muted); font-size: 14px; }
+    .container { padding: 24px 32px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h2 {
+      margin: 0 0 16px;
+      font-size: 16px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .col-4 { grid-column: span 4; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+    .metric { font-size: 32px; font-weight: 700; }
+    .metric-label { color: var(--muted); font-size: 14px; margin-top: 4px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dot.online { background: var(--success); }
+    .dot.idle { background: var(--warning); }
+    .dot.offline { background: var(--danger); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; padding: 10px 0; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 500; }
+    td { padding: 14px 0; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    .tag {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(56,189,248,0.15);
+      color: var(--accent);
+    }
+    .chart { height: 220px; display: flex; align-items: flex-end; gap: 12px; padding-top: 20px; }
+    .bar-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .bar {
+      width: 100%;
+      border-radius: 6px 6px 0 0;
+      background: linear-gradient(180deg, var(--accent), rgba(56,189,248,0.4));
+      min-height: 4px;
+      transition: height 0.3s ease;
+    }
+    .bar-label { font-size: 11px; color: var(--muted); }
+    .queue-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .queue-item:last-child { border-bottom: none; }
+    .queue-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .btn {
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      margin-left: 8px;
+    }
+    .btn-approve { background: var(--success); color: #000; }
+    .btn-reject { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AgentOps</h1>
+    <span>Internal Developer Platform for AI Agents — Validation Demo</span>
+  </header>
+
+  <div class="container">
+    <div class="grid">
+      <!-- Top metrics -->
+      <div class="card col-4">
+        <div class="metric" id="agent-count">4</div>
+        <div class="metric-label">Connected agents</div>
+      </div>
+      <div class="card col-4">
+        <div class="metric" id="total-cost">$1,247</div>
+        <div class="metric-label">Month-to-date cost</div>
+      </div>
+      <div class="card col-4">
+        <div class="metric" id="queue-count">3</div>
+        <div class="metric-label">Items pending review</div>
+      </div>
+
+      <!-- Agent list -->
+      <div class="card col-12">
+        <h2>Connected Agents</h2>
+        <table>
+          <thead>
+            <tr><th>Agent</th><th>Role</th><th>Status</th><th>Last run</th><th>Runs today</th><th>Est. cost</th></tr>
+          </thead>
+          <tbody id="agent-table"></tbody>
+        </table>
+      </div>
+
+      <!-- Cost chart -->
+      <div class="card col-8">
+        <h2>Cost per agent (last 7 days)</h2>
+        <div class="chart" id="cost-chart"></div>
+      </div>
+
+      <!-- Review queue -->
+      <div class="card col-4">
+        <h2>Review Queue</h2>
+        <div id="review-queue"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const agents = [
+      { id: 'a1', name: 'Support Writer', role: 'Drafts support replies', status: 'online', lastRun: '2 min ago', runsToday: 142, cost: 482, history: [320, 410, 380, 450, 420, 470, 482] },
+      { id: 'a2', name: 'Code Reviewer', role: 'Reviews PR summaries', status: 'online', lastRun: '5 min ago', runsToday: 89, cost: 312, history: [210, 250, 280, 260, 290, 300, 312] },
+      { id: 'a3', name: 'Doc Updater', role: 'Updates docs from commits', status: 'idle', lastRun: '1 hr ago', runsToday: 34, cost: 278, history: [180, 190, 220, 210, 240, 260, 278] },
+      { id: 'a4', name: 'Test Generator', role: 'Generates unit tests', status: 'offline', lastRun: '3 hrs ago', runsToday: 12, cost: 175, history: [120, 130, 140, 135, 150, 160, 175] }
+    ];
+
+    const queue = [
+      { id: 'q1', agent: 'Support Writer', summary: 'Replied to refund request with policy language', time: 'Just now' },
+      { id: 'q2', agent: 'Code Reviewer', summary: 'Flagged potential security issue in auth module', time: '8 min ago' },
+      { id: 'q3', agent: 'Doc Updater', summary: 'Removed deprecated API reference from guide', time: '32 min ago' }
+    ];
+
+    function renderAgents() {
+      const tbody = document.getElementById('agent-table');
+      tbody.innerHTML = agents.map(a => `
+        <tr>
+          <td><strong>${a.name}</strong></td>
+          <td>${a.role}</td>
+          <td><span class="status"><span class="dot ${a.status}"></span> ${a.status}</span></td>
+          <td>${a.lastRun}</td>
+          <td>${a.runsToday}</td>
+          <td>$${a.cost}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderChart() {
+      const chart = document.getElementById('cost-chart');
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const maxCost = Math.max(...agents.flatMap(a => a.history));
+      chart.innerHTML = agents.map(a => {
+        const height = Math.round((a.history[a.history.length - 1] / maxCost) * 100);
+        return `
+          <div class="bar-group" title="${a.name}">
+            <div class="bar" style="height: ${height}%"></div>
+            <div class="bar-label">$${a.history[a.history.length - 1]}</div>
+            <div class="bar-label">${a.name}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderQueue() {
+      const container = document.getElementById('review-queue');
+      if (queue.length === 0) {
+        container.innerHTML = '<div class="empty">Queue is empty.</div>';
+        return;
+      }
+      container.innerHTML = queue.map(item => `
+        <div class="queue-item" id="${item.id}">
+          <div>
+            <div><strong>${item.summary}</strong></div>
+            <div class="queue-meta">${item.agent} · ${item.time}</div>
+          </div>
+          <div>
+            <button class="btn btn-approve" onclick="approveItem('${item.id}')">Approve</button>
+            <button class="btn btn-reject" onclick="rejectItem('${item.id}')">Reject</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function approveItem(id) {
+      queue.splice(queue.findIndex(i => i.id === id), 1);
+      renderQueue();
+      updateCounts();
+    }
+
+    function rejectItem(id) {
+      queue.splice(queue.findIndex(i => i.id === id), 1);
+      renderQueue();
+      updateCounts();
+    }
+
+    function updateCounts() {
+      document.getElementById('queue-count').textContent = queue.length;
+      document.getElementById('total-cost').textContent = '$' + agents.reduce((s, a) => s + a.cost, 0).toLocaleString();
+    }
+
+    renderAgents();
+    renderChart();
+    renderQueue();
+    updateCounts();
+  </script>
+</body>
+</html>
