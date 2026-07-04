@@ -17,7 +17,9 @@ Most teams answer these questions with a spreadsheet, a Slack thread, or by logg
 
 ## Demo
 
-Open [`index.html`](./index.html) in your browser. It shows:
+Live demo: **https://mingyue-ai.github.io/agentops-mini/**
+
+Or open [`index.html`](./index.html) in your browser locally. It shows:
 
 - Connected agents and their live status.
 - Month-to-date cost across all agents.
